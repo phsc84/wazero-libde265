@@ -46,9 +46,6 @@ jobs:
         working-directory: test
         run: go test -run '^$' -bench . -benchtime 200x ./...
 
-      - name: Show base image digest (for pinning, TP-1)
-        run: docker buildx imagetools inspect debian:bookworm-slim --format '{{.Manifest.Digest}}'
-
       - uses: actions/upload-artifact@v4
         with:
           name: libde265-wasm

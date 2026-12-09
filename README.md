@@ -10,7 +10,9 @@
 | Toolchain | wasi-sdk 34 (`wasm32-wasip1`, reactor), no exceptions, no threads, no SIMD |
 | Patches | 1 ([`patches/`](patches)) |
 | Module size | about 320 KB |
-| Verified | 8-bit and 10-bit 4:2:0 512×512 tiles decode bit-exactly like FFmpeg ([`test/`](test)) |
+| Verified | In wazero v1.12.0: 8-bit and 10-bit 4:2:0 512×512 tiles decode bit-exactly like FFmpeg; malformed input is rejected ([`test/`](test)) |
+| Speed | About 14 ms per tile in wazero on a GitHub runner, so about 0.7 s for a 12 MP iPhone photo (48 tiles) |
+| Reproducible | Two builds give the same SHA-256 (checked in CI) |
 
 libde265 uses setjmp/longjmp only in ARM-specific code, so the module needs no WebAssembly exception handling.
 

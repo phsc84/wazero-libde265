@@ -1,9 +1,7 @@
 # Build environment for libde265.wasm (see build/build.sh).
 #
-# TODO(pin): replace the tag with its digest before the first release
-# (SPEC-thirdparty TP-1), e.g.:
-#   docker buildx imagetools inspect debian:bookworm-slim --format '{{.Manifest.Digest}}'
-FROM debian:bookworm-slim
+# Base image pinned by digest (SPEC-thirdparty TP-1); Dependabot proposes updates.
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
