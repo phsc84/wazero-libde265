@@ -12,7 +12,11 @@
  * 4-byte big-endian number, without start codes.
  *
  * All fields are 32-bit little-endian, so the host can read ds_frame
- * as 15 consecutive int32 values (60 bytes).
+ * as 19 consecutive int32 values (76 bytes).
+ *
+ * ABI 2 added the colour description from the stream's VUI (full_range,
+ * matrix_coefficients, colour_primaries, transfer_characteristics), so the
+ * host can convert YCbCr to RGB when the HEIF file has no `nclx` box.
  *
  * SPDX-License-Identifier: LGPL-3.0-or-later
  */
@@ -21,7 +25,7 @@
 
 #include <stdint.h>
 
-#define DS_SHIM_ABI_VERSION 1
+#define DS_SHIM_ABI_VERSION 2
 
 /* Return codes of ds_decode. */
 enum {
@@ -44,6 +48,12 @@ typedef struct {
   int32_t chroma;     /* de265_chroma: 0 mono, 1 4:2:0, 2 4:2:2, 3 4:4:4 */
   uint32_t plane[3];  /* addresses of the copied planes in linear memory */
   int32_t de265_error;/* libde265 error code when DS_ERR_DECODE */
+  /* ABI 2: colour description from the VUI (libde265 defaults when the
+   * stream has none: full_range 0, the rest 2 = unspecified). */
+  int32_t full_range;
+  int32_t matrix_coefficients;
+  int32_t colour_primaries;
+  int32_t transfer_characteristics;
 } ds_frame;
 
 #endif

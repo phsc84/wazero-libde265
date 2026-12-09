@@ -13,7 +13,7 @@
 
 #define EXPORT(name) __attribute__((export_name(#name)))
 
-_Static_assert(sizeof(ds_frame) == 60, "ds_frame must be 15 x int32");
+_Static_assert(sizeof(ds_frame) == 76, "ds_frame must be 19 x int32");
 
 /* Upper bound for decode iterations, so a hostile stream can't spin forever. */
 #define DS_MAX_DECODE_STEPS 100000
@@ -42,6 +42,10 @@ static int copy_planes(const struct de265_image *img, ds_frame *f) {
 
   f->chroma = chroma;
   f->bits = de265_get_bits_per_pixel(img, 0);
+  f->full_range = de265_get_image_full_range_flag(img);
+  f->matrix_coefficients = de265_get_image_matrix_coefficients(img);
+  f->colour_primaries = de265_get_image_colour_primaries(img);
+  f->transfer_characteristics = de265_get_image_transfer_characteristics(img);
 
   for (int c = 0; c < planes; c++) {
     int w = de265_get_image_width(img, c);

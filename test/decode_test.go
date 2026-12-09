@@ -24,19 +24,23 @@ import (
 
 // Reference: `ffmpeg -i tileN.hevc -f rawvideo -pix_fmt yuv420p[10le]`, SHA-256
 // over Y, Cb and Cr planes in that order.
+// The tiles carry a VUI colour description: tile8 and tile10 limited range
+// BT.709, tile8full full range BT.601 (matrix 6), like iPhone photos.
 var cases = []struct {
-	file   string
-	bits   int32
-	sha256 string
+	file         string
+	bits         int32
+	full, matrix int32
+	sha256       string
 }{
-	{"tile8.hevc", 8, "c5f17c0c48e8306912f3336defd74e6e488f4415c38f6fcee5fe84481b84996a"},
-	{"tile10.hevc", 10, "ebf3abb02031bbb23b58dad498498ca28b0049097f7a8bed3aefb88e510d4c6a"},
+	{"tile8.hevc", 8, 0, 1, "c5f17c0c48e8306912f3336defd74e6e488f4415c38f6fcee5fe84481b84996a"},
+	{"tile10.hevc", 10, 0, 1, "ebf3abb02031bbb23b58dad498498ca28b0049097f7a8bed3aefb88e510d4c6a"},
+	{"tile8full.hevc", 8, 1, 6, "a14f119ca96c4c6cdaa5cca8e8c44460df047b26f0cfa549aae638eb31ac6268"},
 }
 
 const (
 	dsOK       = 0
 	dsErrInput = 2
-	frameSize  = 60 // ds_frame: 15 x int32
+	frameSize  = 76 // ds_frame: 19 x int32
 )
 
 type module struct {
@@ -60,8 +64,8 @@ func load(t testing.TB) *module {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := mod.ExportedFunction("ds_abi_version").Call(ctx); v[0] != 1 {
-		t.Fatalf("ABI version %d, want 1", v[0])
+	if v, _ := mod.ExportedFunction("ds_abi_version").Call(ctx); v[0] != 2 {
+		t.Fatalf("ABI version %d, want 2", v[0])
 	}
 	return &module{
 		mod:     mod,
@@ -122,7 +126,7 @@ func (m *module) run(t testing.TB, in []byte) (rc uint32, frame []int32, planes 
 	}
 	rc = uint32(out[0])
 	raw, _ := mem.Read(framePtr, frameSize)
-	frame = make([]int32, 15)
+	frame = make([]int32, 19)
 	for i := range frame {
 		frame[i] = int32(binary.LittleEndian.Uint32(raw[i*4:]))
 	}
@@ -157,6 +161,9 @@ func TestDecodeMatchesReference(t *testing.T) {
 			}
 			if f[9] != tc.bits || f[10] != 1 {
 				t.Fatalf("bits %d chroma %d, want %d and 4:2:0", f[9], f[10], tc.bits)
+			}
+			if f[15] != tc.full || f[16] != tc.matrix {
+				t.Fatalf("full_range %d matrix %d, want %d and %d", f[15], f[16], tc.full, tc.matrix)
 			}
 			h := sha256.New()
 			for _, p := range planes {

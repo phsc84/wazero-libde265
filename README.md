@@ -10,7 +10,7 @@
 | Toolchain | wasi-sdk 34 (`wasm32-wasip1`, reactor), no exceptions, no threads, no SIMD |
 | Patches | 1 ([`patches/`](patches)) |
 | Module size | about 320 KB |
-| Verified | In wazero v1.12.0: 8-bit and 10-bit 4:2:0 512×512 tiles decode bit-exactly like FFmpeg; malformed input is rejected ([`test/`](test)) |
+| Verified | In wazero v1.12.0: 8-bit and 10-bit 4:2:0 512×512 tiles (limited and full range) decode bit-exactly like FFmpeg, with the right colour description; malformed input is rejected ([`test/`](test)) |
 | Speed | About 14 ms per tile in wazero on a GitHub runner, so about 0.7 s for a 12 MP iPhone photo (48 tiles) |
 | Reproducible | Two builds give the same SHA-256 (checked in CI) |
 
@@ -29,7 +29,7 @@ UPSTREAM            tracked upstream: repo, tag, commit, tag pattern
 
 ## Interface
 
-The module is a WASI reactor exporting `memory`, `_initialize`, `ds_abi_version`, `ds_alloc`, `ds_free`, `ds_decode` and `ds_frame_free`. `ds_decode` takes the NAL units of one picture, each preceded by a 4-byte big-endian length (the form HEIF stores them in), and fills a `ds_frame` with the size, bit depth, chroma format and copies of the Y, Cb and Cr planes. Details are in [`shim/de265_shim.h`](shim/de265_shim.h).
+The module is a WASI reactor exporting `memory`, `_initialize`, `ds_abi_version`, `ds_alloc`, `ds_free`, `ds_decode` and `ds_frame_free`. `ds_decode` takes the NAL units of one picture, each preceded by a 4-byte big-endian length (the form HEIF stores them in), and fills a `ds_frame` with the size, bit depth, chroma format, the colour description from the stream (full range flag, matrix coefficients, primaries, transfer; ABI 2) and copies of the Y, Cb and Cr planes. Details are in [`shim/de265_shim.h`](shim/de265_shim.h).
 
 The module needs no file system, environment or arguments.
 
