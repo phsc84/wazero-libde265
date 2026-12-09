@@ -48,4 +48,4 @@ A weekly workflow (`.github/workflows/upstream-check.yml`) opens an issue when l
 
 ## Licence
 
-libde265 is licensed under LGPL-3.0. The shim, scripts, tests and patches in this repository are licensed under LGPL-3.0-or-later ([`LICENSE`](LICENSE)).
+libde265 is licensed under LGPL-3.0. The shim, scripts, tests and patches in this repository are licensed under LGPL-3.0-or-later: [`COPYING.LESSER`](COPYING.LESSER) (LGPL-3.0), which adds permissions to [`COPYING`](COPYING) (GPL-3.0).
