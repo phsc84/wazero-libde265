@@ -56,5 +56,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" out/libde265.wasm out/SHA256SUMS out/VERSION \
-            --title "$GITHUB_REF_NAME" --notes-file out/VERSION
+          # Works for a tag pushed with git and for a release created in the
+          # GitHub UI (the release then exists already and gets the assets).
+          files=$(ls out/*.wasm out/SHA256SUMS out/VERSION)
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" $files --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" $files --title "$GITHUB_REF_NAME" --notes-file out/VERSION
+          fi
