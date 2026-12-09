@@ -1,5 +1,6 @@
-# Builds libde265.wasm in the pinned container, tests it end to end with
-# wazero, and publishes it on tags (SPEC-thirdparty TP-4).
+# Builds libde265.wasm in the pinned container, checks that the build is
+# reproducible, tests it end to end with wazero, and publishes it on tags
+# (SPEC-thirdparty TP-4).
 name: build
 
 on:
@@ -24,15 +25,30 @@ jobs:
       - name: Build (container)
         run: build/docker-build.sh
 
+      - name: Reproducibility (second build, same SHA-256)
+        run: |
+          cp out/SHA256SUMS /tmp/first.sha256
+          build/docker-build.sh
+          diff /tmp/first.sha256 out/SHA256SUMS
+          echo "reproducible: $(cut -d' ' -f1 out/SHA256SUMS)"
+
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.24"
+          go-version-file: test/go.mod
 
       - name: Test with wazero
         working-directory: test
         run: |
           go mod tidy
-          go test -v ./...
+          echo "--- go.mod"; cat go.mod; echo "--- go.sum"; cat go.sum
+          go test -v -count=1 ./...
+
+      - name: Benchmark with wazero
+        working-directory: test
+        run: go test -run '^$' -bench . -benchtime 200x ./...
+
+      - name: Show base image digest (for pinning, TP-1)
+        run: docker buildx imagetools inspect debian:bookworm-slim --format '{{.Manifest.Digest}}'
 
       - uses: actions/upload-artifact@v4
         with:

@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
@@ -43,7 +44,7 @@ type module struct {
 	alloc, free, decode, frameFr api.Function
 }
 
-func load(t *testing.T) *module {
+func load(t testing.TB) *module {
 	t.Helper()
 	ctx := context.Background()
 	wasm, err := os.ReadFile(filepath.Join("..", "out", "libde265.wasm"))
@@ -102,7 +103,7 @@ func annexBToLengthPrefixed(b []byte) []byte {
 	return out.Bytes()
 }
 
-func (m *module) run(t *testing.T, in []byte) (rc uint32, frame []int32, planes [3][]byte) {
+func (m *module) run(t testing.TB, in []byte) (rc uint32, frame []int32, planes [3][]byte) {
 	t.Helper()
 	ctx := context.Background()
 	mem := m.mod.Memory()
@@ -190,4 +191,25 @@ func TestMalformedInput(t *testing.T) {
 		// or decode something, never trap.
 		m.run(t, annexBToLengthPrefixed(hevc[:len(hevc)/2]))
 	})
+}
+
+// BenchmarkDecodeTile decodes one 512x512 8-bit tile per iteration. A 12 MP
+// iPhone photo (4032x3024) has 8x6 = 48 such tiles; the projected time per
+// photo is reported as ms/12MP (SPEC-images HS-3: under 1 s).
+func BenchmarkDecodeTile(b *testing.B) {
+	m := load(b)
+	hevc, err := os.ReadFile(filepath.Join("testdata", "tile8.hevc"))
+	if err != nil {
+		b.Fatal(err)
+	}
+	in := annexBToLengthPrefixed(hevc)
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if rc, _, _ := m.run(b, in); rc != dsOK {
+			b.Fatalf("ds_decode = %d", rc)
+		}
+	}
+	b.StopTimer()
+	perTile := b.Elapsed() / time.Duration(b.N)
+	b.ReportMetric(float64((perTile * 48).Milliseconds()), "ms/12MP")
 }
