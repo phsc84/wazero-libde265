@@ -1,0 +1,33 @@
+Remove unused <signal.h> includes from the decoder.
+
+motion.cc and slice.cc include <signal.h> but use nothing from it.
+wasi-libc refuses <signal.h> unless signal emulation is enabled; dropping
+the includes avoids linking wasi-emulated-signal for nothing. The encoder
+(also including it) is not built.
+
+Upstream: candidate for a pull request (harmless on every platform).
+---
+diff --git a/libde265/motion.cc b/libde265/motion.cc
+index 77705db..9086f50 100644
+--- a/libde265/motion.cc
++++ b/libde265/motion.cc
+@@ -27,7 +27,6 @@
+ 
+ 
+ #include <sys/types.h>
+-#include <signal.h>
+ #include <string.h>
+ 
+ #if defined(_MSC_VER) || defined(__MINGW32__)
+diff --git a/libde265/slice.cc b/libde265/slice.cc
+index e65bdbc..d25f168 100644
+--- a/libde265/slice.cc
++++ b/libde265/slice.cc
+@@ -1648,7 +1648,6 @@ static int decode_transquant_bypass_flag(thread_context* tctx)
+ 
+ 
+ #include <sys/types.h>
+-#include <signal.h>
+ 
+ static int decode_split_cu_flag(thread_context* tctx,
+                                 int x0, int y0, int ctDepth)

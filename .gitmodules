@@ -1,0 +1,4 @@
+[submodule "upstream/libde265"]
+	path = upstream/libde265
+	url = https://github.com/strukturag/libde265
+	shallow = true
