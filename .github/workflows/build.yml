@@ -17,7 +17,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
           fetch-depth: 0
@@ -32,7 +32,7 @@ jobs:
           diff /tmp/first.sha256 out/SHA256SUMS
           echo "reproducible: $(cut -d' ' -f1 out/SHA256SUMS)"
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: test/go.mod
 
@@ -46,7 +46,7 @@ jobs:
         working-directory: test
         run: go test -run '^$' -bench . -benchtime 200x ./...
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: libde265-wasm
           path: out/
