@@ -5,7 +5,10 @@ wasi-libc refuses <signal.h> unless signal emulation is enabled; dropping
 the includes avoids linking wasi-emulated-signal for nothing. The encoder
 (also including it) is not built.
 
-Upstream: candidate for a pull request (harmless on every platform).
+Upstream: none found (checked 2026-12-10: no issue or pull request in
+https://github.com/strukturag/libde265; the includes are still in master
+at 4fb298e). Candidate for an upstream pull request (harmless on every
+platform); its URL goes here once opened (DeskSafe SPEC-thirdparty TP-1a).
 ---
 diff --git a/libde265/motion.cc b/libde265/motion.cc
 index 77705db..9086f50 100644
