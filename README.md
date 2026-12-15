@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| Upstream | libde265 `v1.1.3` (`ba62bf4c`), see [`UPSTREAM`](UPSTREAM) |
+| Upstream | libde265 `v1.1.3` (`ba62bf4c`), see [`UPSTREAM.env`](UPSTREAM.env) |
 | Toolchain | wasi-sdk 34 (`wasm32-wasip1`, WASI reactor), no compiler fork |
 | setjmp/longjmp | Not needed (libde265 uses it only in ARM-specific code): no exception handling, no threads, no SIMD |
 | Stripped to | The decoder library and a small C interface ([`shim/`](shim), ABI 2); no tools, no encoder, no SDL |
@@ -26,7 +26,7 @@ patches/            numbered patches, each starting with why it is needed
 shim/               de265_shim.h/.c: the interface DeskSafe calls
 build/              build.sh, Dockerfile (pinned wasi-sdk), docker-build.sh
 test/               tiles decoded in wazero (Go) against FFmpeg reference hashes
-UPSTREAM            tracked upstream: repo, tag, commit, tag pattern
+UPSTREAM.env        tracked upstream: repo, tag, commit, tag pattern
 ```
 
 ## How it is built
@@ -58,7 +58,7 @@ A release `v*` publishes `libde265.wasm`, `VERSION` and `SHA256SUMS`. Push a tag
 
 ## Updates
 
-A weekly workflow (`.github/workflows/upstream-check.yml`) opens an issue when libde265 has a newer release or when [OSV.dev](https://osv.dev) lists an advisory for the pinned commit. Dependabot keeps the GitHub Actions, the Go test module and the build image up to date. To update libde265: move the submodule to the new tag, update `UPSTREAM`, check that every patch is still needed, build, test, create a release.
+A weekly workflow (`.github/workflows/upstream-check.yml`) opens an issue when libde265 has a newer release or when [OSV.dev](https://osv.dev) lists an advisory for the pinned commit. Dependabot keeps the GitHub Actions, the Go test module and the build image up to date. To update libde265: move the submodule to the new tag, update `UPSTREAM.env`, check that every patch is still needed, build, test, create a release.
 
 ## Credit
 

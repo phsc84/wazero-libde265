@@ -18,13 +18,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Read UPSTREAM
+      - name: Read UPSTREAM.env
         id: up
         run: |
           set -euo pipefail
           while IFS='=' read -r k v; do
             [ -n "$k" ] && echo "$k=$v" >> "$GITHUB_OUTPUT"
-          done < UPSTREAM
+          done < UPSTREAM.env
 
       - name: Newer upstream release?
         env:
@@ -43,7 +43,7 @@ jobs:
               gh issue create --title "$title" --label upstream --body \
                 "A newer upstream release is available: $REPO tag \`$latest\`.
 
-          Steps (SPEC-thirdparty TP-11): update the submodule and \`UPSTREAM\`, reapply \`patches/\`, build, run the tests, release, then update DeskSafe." \
+          Steps (SPEC-thirdparty TP-11): update the submodule and \`UPSTREAM.env\`, reapply \`patches/\`, build, run the tests, release, then update DeskSafe." \
               || gh issue create --title "$title" --body "Newer upstream release: $REPO tag \`$latest\`."
             fi
           fi
