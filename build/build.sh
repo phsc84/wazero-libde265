@@ -31,10 +31,16 @@ cmake -S "$WORK/src" -B "$WORK/build" \
 cmake --build "$WORK/build" -j"$JOBS" >/dev/null
 
 echo "== link libde265.wasm (reactor)"
+"$WASI_SDK/bin/clang" --target=wasm32-wasip1 $CFLAGS_COMMON \
+  -DLIBDE265_STATIC_BUILD \
+  -I "$WORK/src" -I "$WORK/build" -I "$ROOT/shim" \
+  -c "$ROOT/shim/de265_shim.c" -o "$WORK/shim.o"
 "$WASI_SDK/bin/clang++" --target=wasm32-wasip1 $CFLAGS_COMMON \
   -mexec-model=reactor \
+  -DHAVE_CONFIG_H -DLIBDE265_STATIC_BUILD \
   -I "$WORK/src" -I "$WORK/build" -I "$ROOT/shim" \
-  -x c "$ROOT/shim/de265_shim.c" -x none \
+  -std=c++17 "$ROOT/shim/de265_complete.cc" \
+  "$WORK/shim.o" \
   "$WORK/build/libde265/libde265.a" \
   -Wl,--gc-sections -Wl,--strip-all \
   -o "$OUT/$NAME.wasm"

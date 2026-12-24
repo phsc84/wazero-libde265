@@ -40,7 +40,7 @@ func TestDecodeMatchesReference(t *testing.T) {
 				t.Fatal(err)
 			}
 			rc, f, planes := in.decode(t, annexBToLengthPrefixed(hevc))
-			if rc != dsOK {
+			if rc != dsOK || f.Error != 0 {
 				t.Fatalf("ds_decode = %d (de265 error %d)", rc, f.Error)
 			}
 			if f.Width != [3]int32{512, 256, 256} || f.Height != f.Width {
@@ -82,9 +82,38 @@ func TestMalformedInput(t *testing.T) {
 
 	t.Run("truncated stream", func(t *testing.T) {
 		// Cut the last NAL short but keep the framing valid: must fail cleanly
-		// or decode something, never trap.
-		in.decode(t, annexBToLengthPrefixed(hevc[:len(hevc)/2]))
+		// or say that the picture is damaged, never trap.
+		if rc, f, _ := in.decode(t, annexBToLengthPrefixed(hevc[:len(hevc)/2])); rc == dsOK && f.Error == 0 {
+			t.Fatal("half a tile counts as a whole one")
+		}
 	})
+}
+
+// TestDamageReported: a tile of which a part is gone, as after a bad copy, is reported as damaged.
+func TestDamageReported(t *testing.T) {
+	in := load(t)
+	for _, tc := range cases {
+		hevc, err := os.ReadFile(filepath.Join("testdata", tc.file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		const steps = 100
+		reported := map[string]int{}
+		for i := range steps {
+			at := 300 + i*(len(hevc)-4400)/steps
+			for name, end := range map[string]int{"rest gone": len(hevc), "4 KB gone": at + 4096} {
+				b := bytes.Clone(hevc)
+				clear(b[at:end])
+				if rc, f, _ := in.decode(t, annexBToLengthPrefixed(b)); rc != dsOK || f.Error != 0 {
+					reported[name]++
+				}
+			}
+		}
+		t.Logf("%s: %v of %d", tc.file, reported, steps)
+		if reported["rest gone"] < steps || reported["4 KB gone"] < steps*9/10 {
+			t.Errorf("%s: %v of %d reported", tc.file, reported, steps)
+		}
+	}
 }
 
 // BenchmarkDecodeTile decodes one 512x512 8-bit tile per iteration. A 12 MP

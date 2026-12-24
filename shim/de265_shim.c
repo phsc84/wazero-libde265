@@ -15,6 +15,28 @@
 
 _Static_assert(sizeof(ds_frame) == 76, "ds_frame must be 19 x int32");
 
+/* In de265_complete.cc. */
+int ds_picture_complete(const struct de265_image *img);
+
+/* What went wrong with a picture that came out all the same: the first of
+ * libde265's warnings that is about its content, 0 for none. */
+static int32_t damage(de265_decoder_context *ctx, const struct de265_image *img) {
+  for (;;) {
+    de265_error w = de265_get_warning(ctx);
+    switch (w) {
+      case DE265_OK:
+        return ds_picture_complete(img) ? 0 : DE265_WARNING_PREMATURE_END_OF_SLICE_SEGMENT;
+      case DE265_WARNING_NO_WPP_CANNOT_USE_MULTITHREADING:
+      case DE265_WARNING_NUMBER_OF_THREADS_LIMITED_TO_MAXIMUM:
+      case DE265_WARNING_SPS_MISSING_CANNOT_DECODE_SEI:
+      case DE265_WARNING_MAX_NUMBER_OF_SEI_MESSAGES_EXCEEDED:
+        break;
+      default:
+        return w;
+    }
+  }
+}
+
 /* Upper bound for decode iterations, so a hostile stream can't spin forever. */
 #define DS_MAX_DECODE_STEPS 100000
 
@@ -115,6 +137,7 @@ int32_t ds_decode(const uint8_t *in, uint32_t len, ds_frame *f) {
   }
   if (!img) { rc = DS_ERR_NO_PICTURE; goto out; }
 
+  f->de265_error = damage(ctx, img);
   rc = copy_planes(img, f);
   de265_release_next_picture(ctx);
   if (rc != DS_OK) ds_frame_free(f);
