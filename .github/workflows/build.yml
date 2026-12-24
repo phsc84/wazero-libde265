@@ -1,5 +1,5 @@
 # Builds libde265.wasm in the pinned container, checks that the build is
-# reproducible, tests it end to end with wazero, and publishes it on tags
+# reproducible, tests it end to end in wazero, and publishes it on tags
 # (SPEC-thirdparty TP-4).
 name: build
 
@@ -34,16 +34,16 @@ jobs:
 
       - uses: actions/setup-go@v7
         with:
-          go-version-file: test/go.mod
+          go-version-file: test/wazero/go.mod
 
-      - name: Test with wazero
-        working-directory: test
+      - name: Test in wazero
+        working-directory: test/wazero
         run: |
           go mod verify
           go test -v -count=1 ./...
 
-      - name: Benchmark with wazero
-        working-directory: test
+      - name: Benchmark in wazero
+        working-directory: test/wazero
         run: go test -run '^$' -bench . -benchtime 200x ./...
 
       - uses: actions/upload-artifact@v7

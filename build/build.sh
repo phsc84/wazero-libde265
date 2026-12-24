@@ -58,7 +58,7 @@ echo "== VERSION and SHA256SUMS"
 {
   echo "upstream: libde265 $(sed -n 's/^tag=//p' "$ROOT/UPSTREAM.env") ($(git -C "$ROOT/upstream/libde265" rev-parse HEAD))"
   echo "fork: $(git -C "$ROOT" describe --tags --always --dirty 2>/dev/null || echo unknown) ($(git -C "$ROOT" rev-parse --verify -q HEAD || echo none))"
-  echo "toolchain: $(cat "$WASI_SDK/VERSION" | head -1 | sed 's/^/wasi-sdk /')"
+  echo "toolchain: wasi-sdk $(head -1 "$WASI_SDK/VERSION")"
   echo "flags: $CFLAGS_COMMON, wasm32-wasip1, reactor"
   echo "patches: $(ls "$ROOT"/patches/*.patch 2>/dev/null | wc -l)"
 } > "$OUT/VERSION"

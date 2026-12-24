@@ -12,7 +12,7 @@
 | Stripped to | The decoder library and a small C interface ([`shim/`](shim), ABI 2); no tools, no encoder, no SDL |
 | Patches | 1 ([`patches/`](patches)): unused `<signal.h>` includes. Upstream: none found (checked 2026-12-10); candidate for an upstream pull request |
 | Module size | About 320 KB |
-| Verified | In wazero v1.12.0 ([`test/`](test)): 8-bit and 10-bit 4:2:0 512×512 tiles (limited and full range) decode bit-exactly like FFmpeg, with the right colour description; malformed input is rejected |
+| Verified | In wazero v1.12.0 ([`test/wazero`](test/wazero)): 8-bit and 10-bit 4:2:0 512×512 tiles (limited and full range) decode bit-exactly like FFmpeg, with the right colour description; malformed input is rejected |
 | Speed | About 11 ms per 512×512 tile in wazero on a GitHub runner, so about 0.5 s for a 12 MP iPhone photo (48 tiles) |
 | Reproducible | Two builds give the same SHA-256 (checked in CI) |
 
@@ -25,7 +25,8 @@ upstream/libde265   upstream source, git submodule pinned to a release tag
 patches/            numbered patches, each starting with why it is needed
 shim/               de265_shim.h/.c: the interface DeskSafe calls
 build/              build.sh, Dockerfile (pinned wasi-sdk), docker-build.sh
-test/               tiles decoded in wazero (Go) against FFmpeg reference hashes
+test/wazero/        tiles decoded in wazero (Go module) against FFmpeg
+                    reference hashes
 UPSTREAM.env        tracked upstream: repo, tag, commit, tag pattern
 ```
 
@@ -47,7 +48,7 @@ The module needs no file system, environment or arguments. In wazero, instantiat
 git clone --recurse-submodules https://github.com/phsc84/wazero-libde265
 cd wazero-libde265
 build/docker-build.sh               # or: WASI_SDK=/path/to/wasi-sdk build/build.sh
-cd test && go test ./...
+cd test/wazero && go test ./...
 ```
 
 A build takes well under a minute. Output: `out/libde265.wasm`, `out/VERSION`, `out/SHA256SUMS`.
