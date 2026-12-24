@@ -14,42 +14,65 @@ import (
 )
 
 const (
+	abiVersion = 2
+
+	// Returned by ds_decode.
 	dsOK       = 0
 	dsErrInput = 2
-	frameSize  = 76 // ds_frame: 19 x int32
 )
 
-type module struct {
-	mod                          api.Module
-	alloc, free, decode, frameFr api.Function
+// frame is ds_frame in shim/de265_shim.h.
+type frame struct {
+	Width, Height, Stride                  [3]int32
+	Bits, Chroma                           int32
+	Plane                                  [3]uint32
+	Error                                  int32
+	FullRange, Matrix, Primaries, Transfer int32
 }
 
-func load(t testing.TB) *module {
+// instance is an instance of the module; it can decode many pictures.
+type instance struct {
+	mod api.Module
+}
+
+func load(t testing.TB) *instance {
 	t.Helper()
 	ctx := context.Background()
 	wasm, err := os.ReadFile(filepath.Join("..", "..", "out", "libde265.wasm"))
 	if err != nil {
 		t.Fatalf("build the module first (build/build.sh): %v", err)
 	}
-	r := wazero.NewRuntime(ctx)
-	t.Cleanup(func() { r.Close(ctx) })
-	wasi_snapshot_preview1.MustInstantiate(ctx, r)
+	rt := wazero.NewRuntime(ctx)
+	t.Cleanup(func() { rt.Close(ctx) })
+	wasi_snapshot_preview1.MustInstantiate(ctx, rt)
 	// No file system, no env, no args: the sandbox of SPEC-thirdparty TP-9.
-	mod, err := r.InstantiateWithConfig(ctx, wasm,
+	mod, err := rt.InstantiateWithConfig(ctx, wasm,
 		wazero.NewModuleConfig().WithStartFunctions("_initialize"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := mod.ExportedFunction("ds_abi_version").Call(ctx); v[0] != 2 {
-		t.Fatalf("ABI version %d, want 2", v[0])
+	in := &instance{mod}
+	if v := in.call(t, "ds_abi_version"); v != abiVersion {
+		t.Fatalf("ABI version %d, want %d", v, abiVersion)
 	}
-	return &module{
-		mod:     mod,
-		alloc:   mod.ExportedFunction("ds_alloc"),
-		free:    mod.ExportedFunction("ds_free"),
-		decode:  mod.ExportedFunction("ds_decode"),
-		frameFr: mod.ExportedFunction("ds_frame_free"),
+	return in
+}
+
+// call returns the function's result, 0 if it has none.
+func (in *instance) call(t testing.TB, name string, args ...uint32) uint32 {
+	t.Helper()
+	params := make([]uint64, len(args))
+	for i, a := range args {
+		params[i] = uint64(a)
 	}
+	r, err := in.mod.ExportedFunction(name).Call(context.Background(), params...)
+	if err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+	if len(r) == 0 {
+		return 0
+	}
+	return uint32(r[0])
 }
 
 // annexBToLengthPrefixed turns a start-code stream into 4-byte length-prefixed
@@ -83,39 +106,34 @@ func annexBToLengthPrefixed(b []byte) []byte {
 	return out.Bytes()
 }
 
-func (m *module) run(t testing.TB, in []byte) (rc uint32, frame []int32, planes [3][]byte) {
+// decode decodes one picture; the planes are set when rc is dsOK.
+func (in *instance) decode(t testing.TB, nals []byte) (rc uint32, f frame, planes [3][]byte) {
 	t.Helper()
-	ctx := context.Background()
-	mem := m.mod.Memory()
-	res, err := m.alloc.Call(ctx, uint64(len(in)+frameSize))
-	if err != nil || res[0] == 0 {
-		t.Fatalf("ds_alloc: %v", err)
+	mem := in.mod.Memory()
+	size := uint32(binary.Size(f))
+	nalsPtr := in.call(t, "ds_alloc", uint32(len(nals))+size)
+	if nalsPtr == 0 {
+		t.Fatal("ds_alloc: out of memory")
 	}
-	inPtr := uint32(res[0])
-	framePtr := inPtr + uint32(len(in))
-	mem.Write(inPtr, in)
-	defer m.free.Call(ctx, uint64(inPtr))
+	defer in.call(t, "ds_free", nalsPtr)
+	framePtr := nalsPtr + uint32(len(nals))
+	mem.Write(nalsPtr, nals)
 
-	out, err := m.decode.Call(ctx, uint64(inPtr), uint64(len(in)), uint64(framePtr))
-	if err != nil {
-		t.Fatalf("ds_decode trapped: %v", err)
+	rc = in.call(t, "ds_decode", nalsPtr, uint32(len(nals)), framePtr)
+	raw, _ := mem.Read(framePtr, size)
+	if _, err := binary.Decode(raw, binary.LittleEndian, &f); err != nil {
+		t.Fatal(err)
 	}
-	rc = uint32(out[0])
-	raw, _ := mem.Read(framePtr, frameSize)
-	frame = make([]int32, 19)
-	for i := range frame {
-		frame[i] = int32(binary.LittleEndian.Uint32(raw[i*4:]))
+	if rc != dsOK {
+		return rc, f, planes
 	}
-	if rc == dsOK {
-		for c := 0; c < 3; c++ {
-			h, stride, p := frame[3+c], frame[6+c], uint32(frame[11+c])
-			b, ok := mem.Read(p, uint32(stride*h))
-			if !ok {
-				t.Fatalf("plane %d out of memory range", c)
-			}
-			planes[c] = bytes.Clone(b)
+	for c := range planes {
+		b, ok := mem.Read(f.Plane[c], uint32(f.Stride[c]*f.Height[c]))
+		if !ok {
+			t.Fatalf("plane %d out of memory range", c)
 		}
-		m.frameFr.Call(ctx, uint64(framePtr))
+		planes[c] = bytes.Clone(b)
 	}
-	return rc, frame, planes
+	in.call(t, "ds_frame_free", framePtr)
+	return rc, f, planes
 }

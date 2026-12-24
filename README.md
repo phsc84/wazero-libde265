@@ -24,7 +24,8 @@
 upstream/libde265   upstream source, git submodule pinned to a release tag
 patches/            numbered patches, each starting with why it is needed
 shim/               de265_shim.h/.c: the interface DeskSafe calls
-build/              build.sh, Dockerfile (pinned wasi-sdk), docker-build.sh
+build/              build.sh, common.sh (the same in all wazero forks), docker-build.sh,
+                    Dockerfile (pinned wasi-sdk)
 test/wazero/        tiles decoded in wazero (Go module) against FFmpeg
                     reference hashes
 UPSTREAM.env        tracked upstream: repo, tag, commit, tag pattern
