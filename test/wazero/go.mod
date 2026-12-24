@@ -1,4 +1,4 @@
-module github.com/phsc84/wazero-libde265/test
+module github.com/phsc84/wazero-libde265/test/wazero
 
 go 1.26.0
 
