@@ -18,6 +18,10 @@
  * matrix_coefficients, colour_primaries, transfer_characteristics), so the
  * host can convert YCbCr to RGB when the HEIF file has no `nclx` box.
  *
+ * ABI 3 reports damaged pictures: with DS_OK, de265_error is libde265's
+ * warning when a part of the picture is wrong or missing, 0 when all of it
+ * was decoded.
+ *
  * SPDX-License-Identifier: LGPL-3.0-or-later
  */
 #ifndef DE265_SHIM_H
@@ -25,7 +29,7 @@
 
 #include <stdint.h>
 
-#define DS_ABI_VERSION 2
+#define DS_ABI_VERSION 3
 
 /* Return codes of ds_decode. */
 enum {
@@ -47,7 +51,8 @@ typedef struct {
   int32_t bits;       /* bits per luma sample (8 or 10 for iPhone) */
   int32_t chroma;     /* de265_chroma: 0 mono, 1 4:2:0, 2 4:2:2, 3 4:4:4 */
   uint32_t plane[3];  /* addresses of the copied planes in linear memory */
-  int32_t de265_error;/* libde265 error code when DS_ERR_DECODE */
+  int32_t de265_error;/* libde265 error code when DS_ERR_DECODE; its warning
+                       * when DS_OK (ABI 3) */
   /* ABI 2: colour description from the VUI (libde265 defaults when the
    * stream has none: full_range 0, the rest 2 = unspecified). */
   int32_t full_range;

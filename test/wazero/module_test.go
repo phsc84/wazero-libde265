@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	abiVersion = 2
+	abiVersion = 3
 
 	// Returned by ds_decode.
 	dsOK       = 0
