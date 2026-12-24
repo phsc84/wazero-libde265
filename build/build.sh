@@ -8,31 +8,15 @@
 # Output: out/libde265.wasm, out/VERSION, out/SHA256SUMS
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-WASI_SDK="${WASI_SDK:-/opt/wasi-sdk}"
-WORK="${WORK:-$ROOT/work}"
-OUT="${OUT:-$ROOT/out}"
-JOBS="${JOBS:-$(nproc)}"
-
-CC="$WASI_SDK/bin/clang"
-CXX="$WASI_SDK/bin/clang++"
-[ -x "$CXX" ] || { echo "wasi-sdk not found in $WASI_SDK (set WASI_SDK)" >&2; exit 1; }
+NAME=libde265
+. "$(dirname "$0")/common.sh"
 
 # Same flags for library and shim. No exceptions, no threads, no SIMD:
 # libde265 needs none of them (it uses setjmp only in ARM-specific code).
 CFLAGS_COMMON="-O2 -fno-exceptions -ffunction-sections -fdata-sections"
 
-rm -rf "$WORK" "$OUT"
-mkdir -p "$WORK" "$OUT"
-
-echo "== copy upstream and apply patches"
-mkdir "$WORK/src"
-git -C "$ROOT/upstream/libde265" archive --format=tar HEAD | tar -x -C "$WORK/src"
-for p in "$ROOT"/patches/*.patch; do
-  [ -e "$p" ] || continue
-  echo "   $(basename "$p")"
-  patch -d "$WORK/src" -p1 --forward --batch --quiet < "$p"
-done
+start
+unpack_submodule libde265
 
 echo "== configure and build libde265 (static)"
 cmake -S "$WORK/src" -B "$WORK/build" \
@@ -47,24 +31,12 @@ cmake -S "$WORK/src" -B "$WORK/build" \
 cmake --build "$WORK/build" -j"$JOBS" >/dev/null
 
 echo "== link libde265.wasm (reactor)"
-"$CXX" --target=wasm32-wasip1 $CFLAGS_COMMON \
+"$WASI_SDK/bin/clang++" --target=wasm32-wasip1 $CFLAGS_COMMON \
   -mexec-model=reactor \
   -I "$WORK/src" -I "$WORK/build" -I "$ROOT/shim" \
   -x c "$ROOT/shim/de265_shim.c" -x none \
   "$WORK/build/libde265/libde265.a" \
   -Wl,--gc-sections -Wl,--strip-all \
-  -o "$OUT/libde265.wasm"
+  -o "$OUT/$NAME.wasm"
 
-echo "== VERSION and SHA256SUMS"
-{
-  echo "upstream: libde265 $(sed -n 's/^tag=//p' "$ROOT/UPSTREAM.env") ($(git -C "$ROOT/upstream/libde265" rev-parse HEAD))"
-  echo "fork: $(git -C "$ROOT" describe --tags --always --dirty 2>/dev/null || echo unknown) ($(git -C "$ROOT" rev-parse --verify -q HEAD || echo none))"
-  echo "toolchain: wasi-sdk $(head -1 "$WASI_SDK/VERSION")"
-  echo "flags: $CFLAGS_COMMON, wasm32-wasip1, reactor"
-  echo "patches: $(ls "$ROOT"/patches/*.patch 2>/dev/null | wc -l)"
-} > "$OUT/VERSION"
-(cd "$OUT" && sha256sum libde265.wasm > SHA256SUMS)
-
-cat "$OUT/VERSION"
-cat "$OUT/SHA256SUMS"
-ls -l "$OUT/libde265.wasm"
+finish "libde265 $(submodule_version libde265)" "$CFLAGS_COMMON, wasm32-wasip1, reactor"

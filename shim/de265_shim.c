@@ -11,23 +11,23 @@
 
 #include <libde265/de265.h>
 
-#define EXPORT(name) __attribute__((export_name(#name)))
+#define EXPORT(name) __attribute__((export_name(name)))
 
 _Static_assert(sizeof(ds_frame) == 76, "ds_frame must be 19 x int32");
 
 /* Upper bound for decode iterations, so a hostile stream can't spin forever. */
 #define DS_MAX_DECODE_STEPS 100000
 
-EXPORT(ds_abi_version)
-int32_t ds_abi_version(void) { return DS_SHIM_ABI_VERSION; }
+EXPORT("ds_abi_version")
+int32_t ds_abi_version(void) { return DS_ABI_VERSION; }
 
-EXPORT(ds_alloc)
+EXPORT("ds_alloc")
 void *ds_alloc(uint32_t size) { return malloc(size); }
 
-EXPORT(ds_free)
+EXPORT("ds_free")
 void ds_free(void *p) { free(p); }
 
-EXPORT(ds_frame_free)
+EXPORT("ds_frame_free")
 void ds_frame_free(ds_frame *f) {
   if (!f) return;
   for (int c = 0; c < 3; c++) {
@@ -73,7 +73,7 @@ static int copy_planes(const struct de265_image *img, ds_frame *f) {
   return DS_OK;
 }
 
-EXPORT(ds_decode)
+EXPORT("ds_decode")
 int32_t ds_decode(const uint8_t *in, uint32_t len, ds_frame *f) {
   if (!f) return DS_ERR_INPUT;
   memset(f, 0, sizeof *f);

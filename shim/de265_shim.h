@@ -25,7 +25,7 @@
 
 #include <stdint.h>
 
-#define DS_SHIM_ABI_VERSION 2
+#define DS_ABI_VERSION 2
 
 /* Return codes of ds_decode. */
 enum {

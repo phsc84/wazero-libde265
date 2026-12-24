@@ -32,25 +32,25 @@ var cases = []struct {
 }
 
 func TestDecodeMatchesReference(t *testing.T) {
-	m := load(t)
+	in := load(t)
 	for _, tc := range cases {
 		t.Run(tc.file, func(t *testing.T) {
 			hevc, err := os.ReadFile(filepath.Join("testdata", tc.file))
 			if err != nil {
 				t.Fatal(err)
 			}
-			rc, f, planes := m.run(t, annexBToLengthPrefixed(hevc))
+			rc, f, planes := in.decode(t, annexBToLengthPrefixed(hevc))
 			if rc != dsOK {
-				t.Fatalf("ds_decode = %d (de265 error %d)", rc, f[14])
+				t.Fatalf("ds_decode = %d (de265 error %d)", rc, f.Error)
 			}
-			if f[0] != 512 || f[3] != 512 || f[1] != 256 || f[4] != 256 {
-				t.Fatalf("sizes Y %dx%d, Cb %dx%d", f[0], f[3], f[1], f[4])
+			if f.Width != [3]int32{512, 256, 256} || f.Height != f.Width {
+				t.Fatalf("widths %d, heights %d", f.Width, f.Height)
 			}
-			if f[9] != tc.bits || f[10] != 1 {
-				t.Fatalf("bits %d chroma %d, want %d and 4:2:0", f[9], f[10], tc.bits)
+			if f.Bits != tc.bits || f.Chroma != 1 {
+				t.Fatalf("bits %d chroma %d, want %d and 4:2:0", f.Bits, f.Chroma, tc.bits)
 			}
-			if f[15] != tc.full || f[16] != tc.matrix {
-				t.Fatalf("full_range %d matrix %d, want %d and %d", f[15], f[16], tc.full, tc.matrix)
+			if f.FullRange != tc.full || f.Matrix != tc.matrix {
+				t.Fatalf("full_range %d matrix %d, want %d and %d", f.FullRange, f.Matrix, tc.full, tc.matrix)
 			}
 			h := sha256.New()
 			for _, p := range planes {
@@ -64,17 +64,17 @@ func TestDecodeMatchesReference(t *testing.T) {
 }
 
 func TestMalformedInput(t *testing.T) {
-	m := load(t)
+	in := load(t)
 	hevc, _ := os.ReadFile(filepath.Join("testdata", "tile8.hevc"))
 	good := annexBToLengthPrefixed(hevc)
 
-	for name, in := range map[string][]byte{
+	for name, nals := range map[string][]byte{
 		"length beyond end": {0, 0, 1, 0, 0x40, 0x01},
 		"trailing bytes":    append(bytes.Clone(good), 0, 0),
 		"too short NAL":     {0, 0, 0, 1, 0x40},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if rc, _, _ := m.run(t, in); rc != dsErrInput {
+			if rc, _, _ := in.decode(t, nals); rc != dsErrInput {
 				t.Fatalf("ds_decode = %d, want %d", rc, dsErrInput)
 			}
 		})
@@ -83,7 +83,7 @@ func TestMalformedInput(t *testing.T) {
 	t.Run("truncated stream", func(t *testing.T) {
 		// Cut the last NAL short but keep the framing valid: must fail cleanly
 		// or decode something, never trap.
-		m.run(t, annexBToLengthPrefixed(hevc[:len(hevc)/2]))
+		in.decode(t, annexBToLengthPrefixed(hevc[:len(hevc)/2]))
 	})
 }
 
@@ -91,15 +91,15 @@ func TestMalformedInput(t *testing.T) {
 // iPhone photo (4032x3024) has 8x6 = 48 such tiles; the projected time per
 // photo is reported as ms/12MP (SPEC-images HS-3: under 1 s).
 func BenchmarkDecodeTile(b *testing.B) {
-	m := load(b)
+	in := load(b)
 	hevc, err := os.ReadFile(filepath.Join("testdata", "tile8.hevc"))
 	if err != nil {
 		b.Fatal(err)
 	}
-	in := annexBToLengthPrefixed(hevc)
+	nals := annexBToLengthPrefixed(hevc)
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		if rc, _, _ := m.run(b, in); rc != dsOK {
+		if rc, _, _ := in.decode(b, nals); rc != dsOK {
 			b.Fatalf("ds_decode = %d", rc)
 		}
 	}
