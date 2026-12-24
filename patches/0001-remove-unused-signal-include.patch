@@ -7,8 +7,8 @@ the includes avoids linking wasi-emulated-signal for nothing. The encoder
 
 Upstream: none found (checked 2026-12-10: no issue or pull request in
 https://github.com/strukturag/libde265; the includes are still in master
-at 4fb298e). Candidate for an upstream pull request (harmless on every
-platform); its URL goes here once opened (DeskSafe SPEC-thirdparty TP-1a).
+at 4fb298e). Kept as our own patch, no upstream pull request planned
+(DeskSafe SPEC-thirdparty TP-1a, decision 12).
 ---
 diff --git a/libde265/motion.cc b/libde265/motion.cc
 index 77705db..9086f50 100644
